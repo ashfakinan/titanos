@@ -1,0 +1,5 @@
+{
+  "name": "Titan Fitness & Workout Coach",
+  "description": "Comprehensive workout tracking, routine customization, AI coaching, exercise library, and fitness analytics platform.",
+  "capabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
