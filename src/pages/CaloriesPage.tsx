@@ -268,7 +268,7 @@ export function CaloriesPage() {
                   over or under target.
                 </p>
               </div>
-              <div className="rounded-2xl border border-brand/30 bg-brand/10 px-4 py-2 text-right">
+              <div className="w-full rounded-2xl border border-brand/30 bg-brand/10 px-4 py-2 text-left sm:w-auto sm:text-right">
                 <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
                   Estimated Daily Limit
                 </div>
@@ -398,7 +398,7 @@ export function CaloriesPage() {
               <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
                 Activity Level
               </div>
-              <div className="mt-1.5 grid gap-2 sm:grid-cols-5">
+              <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-5">
                 {ACTIVITY_OPTIONS.map((a) => (
                   <button
                     type="button"
@@ -499,24 +499,26 @@ export function CaloriesPage() {
                 </div>
               </div>
 
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-6">
-                <div className="flex items-center gap-5">
-                  <ProgressRing
-                    value={progressRatio}
-                    label={`${Math.round((totals.calories / profile.dailyLimit) * 100)}%`}
-                    sublabel="of limit"
-                    size={108}
-                    stroke={9}
-                  />
-                  <div>
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-5">
+                <div className="flex flex-col items-start gap-4 min-[400px]:flex-row min-[400px]:items-center">
+                  <div className="shrink-0">
+                    <ProgressRing
+                      value={progressRatio}
+                      label={`${Math.round((totals.calories / profile.dailyLimit) * 100)}%`}
+                      sublabel="of limit"
+                      size={96}
+                      stroke={8}
+                    />
+                  </div>
+                  <div className="min-w-0">
                     <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
                       Calories Consumed
                     </div>
-                    <div className="mt-0.5 text-3xl font-black tracking-tight sm:text-4xl">
+                    <div className="mt-0.5 break-words text-2xl font-black tracking-tight sm:text-4xl">
                       <span className={isOverLimit ? "text-red-300" : "text-brand-glow"}>
                         {totals.calories.toLocaleString()}
                       </span>
-                      <span className="ml-1.5 text-base font-semibold text-muted-foreground">
+                      <span className="ml-1.5 text-sm font-semibold text-muted-foreground sm:text-base">
                         / {profile.dailyLimit.toLocaleString()} kcal
                       </span>
                     </div>
@@ -622,7 +624,7 @@ export function CaloriesPage() {
                         isLatest ? "border-brand/35 bg-brand/[0.05]" : "border-white/5 bg-black/30",
                       )}
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="rounded-md bg-brand/15 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-brand-glow">
@@ -635,16 +637,18 @@ export function CaloriesPage() {
                               })}
                             </span>
                           </div>
-                          <div className="mt-1.5 text-sm font-semibold text-foreground">
+                          <div className="mt-1.5 break-words text-sm font-semibold text-foreground">
                             {meal.description}
                           </div>
                           {meal.aiFeedback && (
-                            <p className="mt-1.5 text-xs text-brand-glow/90">{meal.aiFeedback}</p>
+                            <p className="mt-1.5 break-words text-xs text-brand-glow/90">
+                              {meal.aiFeedback}
+                            </p>
                           )}
                         </div>
 
-                        <div className="flex shrink-0 items-center gap-3">
-                          <div className="text-right">
+                        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-white/5 pt-2 sm:justify-end sm:border-t-0 sm:pt-0">
+                          <div className="text-left sm:text-right">
                             <div className="text-xl font-black text-brand-glow">
                               {meal.totalCalories}{" "}
                               <span className="text-xs font-semibold text-muted-foreground">
@@ -655,29 +659,31 @@ export function CaloriesPage() {
                               P {meal.proteinG}g · C {meal.carbsG}g · F {meal.fatG}g
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setExpandedMealId(isExpanded ? null : meal.id)}
-                            className="rounded-lg border border-white/10 bg-white/5 p-2 text-muted-foreground hover:text-foreground"
-                            title="Toggle food breakdown"
-                          >
-                            {isExpanded ? (
-                              <ChevronUp className="h-4 w-4" />
-                            ) : (
-                              <ChevronDown className="h-4 w-4" />
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              removeMealLog(meal.date, meal.id);
-                              toast.success("Meal removed");
-                            }}
-                            className="rounded-lg border border-white/10 bg-white/5 p-2 text-muted-foreground hover:border-red-500/30 hover:text-red-300"
-                            title="Delete meal"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setExpandedMealId(isExpanded ? null : meal.id)}
+                              className="flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-white/10 bg-white/5 p-2 text-muted-foreground hover:text-foreground"
+                              title="Toggle food breakdown"
+                            >
+                              {isExpanded ? (
+                                <ChevronUp className="h-4 w-4" />
+                              ) : (
+                                <ChevronDown className="h-4 w-4" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                removeMealLog(meal.date, meal.id);
+                                toast.success("Meal removed");
+                              }}
+                              className="flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-white/10 bg-white/5 p-2 text-muted-foreground hover:border-red-500/30 hover:text-red-300"
+                              title="Delete meal"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
                         </div>
                       </div>
 
@@ -686,13 +692,18 @@ export function CaloriesPage() {
                           {meal.items.map((item, idx) => (
                             <div
                               key={idx}
-                              className="flex items-center justify-between rounded-xl bg-white/[0.03] px-3 py-2 text-xs"
+                              className="flex items-start justify-between gap-2 rounded-xl bg-white/[0.03] px-3 py-2 text-xs"
                             >
-                              <div className="min-w-0">
-                                <span className="font-semibold text-foreground">{item.name}</span>
-                                <span className="ml-2 text-muted-foreground">
+                              <div className="min-w-0 flex-1">
+                                <span className="break-words font-semibold text-foreground">
+                                  {item.name}
+                                </span>
+                                <span className="ml-1.5 text-muted-foreground">
                                   ({item.quantity})
                                 </span>
+                                <div className="mt-0.5 text-[10px] text-muted-foreground sm:hidden">
+                                  P {item.proteinG}g · C {item.carbsG}g · F {item.fatG}g
+                                </div>
                               </div>
                               <div className="shrink-0 text-right">
                                 <span className="font-bold text-brand-glow">

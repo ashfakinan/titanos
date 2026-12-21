@@ -184,19 +184,19 @@ export function CustomizePage() {
                 : "Editing the default plan — save to make it yours."}
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <button
               onClick={resetToDefault}
               disabled={!customized && !dirty}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[11px] font-bold uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[11px] font-bold uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40 sm:min-h-0 sm:flex-none"
             >
-              <RotateCcw className="h-3.5 w-3.5" /> Reset to default
+              <RotateCcw className="h-3.5 w-3.5" /> Reset
             </button>
             <button
               onClick={save}
               disabled={!dirty}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[11px] font-black uppercase tracking-widest transition-all",
+                "inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-[11px] font-black uppercase tracking-widest transition-all sm:min-h-0 sm:flex-none",
                 dirty
                   ? "bg-brand text-black shadow-[0_10px_40px_-10px_rgba(190,242,100,0.6)] hover:brightness-110"
                   : "bg-white/5 text-muted-foreground",
@@ -281,10 +281,10 @@ export function CustomizePage() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.2 }}
-                className="rounded-2xl border border-white/5 bg-black/30 p-4"
+                className="rounded-2xl border border-white/5 bg-black/30 p-3 sm:p-4"
               >
-                <div className="flex items-start gap-3">
-                  <div className="flex flex-col items-center gap-1 pt-1 text-muted-foreground">
+                <div className="flex items-start gap-2 sm:gap-3">
+                  <div className="flex shrink-0 flex-col items-center gap-1 pt-1 text-muted-foreground">
                     <button
                       onClick={() => move(i, -1)}
                       disabled={i === 0}
@@ -304,19 +304,19 @@ export function CustomizePage() {
                     </button>
                   </div>
                   <div className="min-w-0 flex-1 space-y-2">
-                    <div className="flex items-center gap-2">
-                      <span className="rounded-md bg-brand/15 px-1.5 py-0.5 text-[10px] font-black tracking-wider text-brand-glow">
+                    <div className="flex items-center gap-1.5 sm:gap-2">
+                      <span className="shrink-0 rounded-md bg-brand/15 px-1.5 py-0.5 text-[10px] font-black tracking-wider text-brand-glow">
                         #{i + 1}
                       </span>
                       <input
                         value={ex.name}
                         onChange={(e) => update(i, { name: e.target.value })}
                         placeholder="Exercise name"
-                        className="min-h-11 min-w-0 flex-1 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-bold text-foreground focus:border-brand/40 focus:outline-none sm:min-h-0 sm:py-1.5"
+                        className="min-h-11 min-w-0 flex-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-2 text-sm font-bold text-foreground focus:border-brand/40 focus:outline-none sm:min-h-0 sm:px-3 sm:py-1.5"
                       />
                       <button
                         onClick={() => remove(i)}
-                        className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-300"
+                        className="shrink-0 rounded-lg p-2 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-300"
                         title="Remove exercise"
                       >
                         <Trash2 className="h-4 w-4" />

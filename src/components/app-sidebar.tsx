@@ -11,19 +11,20 @@ import {
   Utensils,
   Wrench,
 } from "lucide-react";
+import { SidebarAccountCard } from "@/components/account-badge";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/store";
 
 const nav = [
-  { to: "/", label: "Dashboard", icon: Home },
-  { to: "/workout", label: "Workout", icon: Dumbbell },
-  { to: "/coach", label: "AI Coach", icon: Brain },
-  { to: "/calories", label: "Calories", icon: Utensils },
-  { to: "/customize", label: "Customize", icon: SlidersHorizontal },
-  { to: "/library", label: "Library", icon: Library },
-  { to: "/progress", label: "Progress", icon: Activity },
-  { to: "/tools", label: "Tools", icon: Wrench },
-  { to: "/settings", label: "Settings", icon: Settings },
+  { to: "/", label: "Dashboard", shortLabel: "Home", icon: Home },
+  { to: "/workout", label: "Workout", shortLabel: "Workout", icon: Dumbbell },
+  { to: "/coach", label: "AI Coach", shortLabel: "Coach", icon: Brain },
+  { to: "/calories", label: "Calories", shortLabel: "Calories", icon: Utensils },
+  { to: "/customize", label: "Customize", shortLabel: "Custom", icon: SlidersHorizontal },
+  { to: "/library", label: "Library", shortLabel: "Library", icon: Library },
+  { to: "/progress", label: "Progress", shortLabel: "Progress", icon: Activity },
+  { to: "/tools", label: "Tools", shortLabel: "Tools", icon: Wrench },
+  { to: "/settings", label: "Settings", shortLabel: "Settings", icon: Settings },
 ] as const;
 
 export function AppSidebar() {
@@ -68,7 +69,8 @@ export function AppSidebar() {
         })}
       </nav>
 
-      <div className="border-t border-white/5 p-4">
+      <div className="space-y-3 border-t border-white/5 p-4">
+        <SidebarAccountCard />
         <div className="glass-panel rounded-2xl border border-white/5 p-4">
           <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
             <Flame className="h-3.5 w-3.5 text-brand-glow" /> Streak
@@ -88,21 +90,27 @@ export function AppSidebar() {
 export function MobileNav() {
   const { pathname } = useLocation();
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/5 bg-black/70 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
-      <div className="mx-auto grid max-w-2xl grid-cols-5 gap-1 px-2 py-1.5 sm:flex sm:items-center sm:justify-around">
-        {nav.map(({ to, label, icon: Icon }) => {
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/5 bg-black/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
+      <div className="mx-auto grid max-w-2xl grid-cols-5 gap-0.5 px-1.5 py-1.5 sm:flex sm:items-center sm:justify-around sm:gap-1 sm:px-2">
+        {nav.map(({ to, label, shortLabel, icon: Icon }) => {
           const active = pathname === to;
           return (
             <Link
               key={to}
               to={to}
               className={cn(
-                "flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[10px] font-bold uppercase tracking-wider transition-colors sm:min-w-11 sm:flex-1 sm:px-2",
-                active ? "text-brand-glow" : "text-muted-foreground",
+                "flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1 text-[9px] font-bold uppercase tracking-tight transition-colors sm:min-w-11 sm:flex-1 sm:px-2 sm:text-[10px] sm:tracking-wider",
+                active ? "bg-brand/10 text-brand-glow" : "text-muted-foreground",
               )}
             >
-              <Icon className={cn("h-5 w-5", active && "drop-shadow-[0_0_6px_var(--brand)]")} />
-              <span className="truncate">{label}</span>
+              <Icon
+                className={cn(
+                  "h-4 w-4 sm:h-5 sm:w-5",
+                  active && "drop-shadow-[0_0_6px_var(--brand)]",
+                )}
+              />
+              <span className="w-full truncate text-center sm:hidden">{shortLabel}</span>
+              <span className="hidden truncate sm:inline">{label}</span>
             </Link>
           );
         })}

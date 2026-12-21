@@ -86,8 +86,8 @@ export function RestTimer() {
   const offset = c - pct * c;
 
   return (
-    <div className="glass-panel rounded-3xl border border-white/5 p-5">
-      <div className="flex items-center gap-4">
+    <div className="glass-panel rounded-2xl border border-white/5 p-4 sm:rounded-3xl sm:p-5">
+      <div className="flex flex-col items-center gap-4 min-[400px]:flex-row">
         <div className="relative shrink-0">
           <svg width={104} height={104} className="-rotate-90">
             <circle
@@ -116,20 +116,20 @@ export function RestTimer() {
             <span className="text-xl font-black tracking-tight text-brand-glow">{left}s</span>
           </div>
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="w-full min-w-0 flex-1 text-center min-[400px]:text-left">
           <div className="mb-1 text-xs font-bold uppercase tracking-widest text-muted-foreground">
             Rest Timer
           </div>
           <div className="mb-3 truncate text-sm text-foreground/80">
             {running ? "Recovering…" : "Ready when you are"}
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap justify-center gap-1.5 min-[400px]:justify-start">
             {PRESETS.map((p) => (
               <button
                 key={p}
                 onClick={() => setPreset(p)}
                 className={cn(
-                  "min-h-11 min-w-11 rounded-lg border px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider transition-all sm:min-h-0 sm:min-w-0",
+                  "min-h-10 min-w-10 rounded-lg border px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider transition-all sm:min-h-0 sm:min-w-0",
                   total === p
                     ? "border-brand/40 bg-brand/20 text-brand-glow"
                     : "border-white/10 bg-white/5 text-muted-foreground hover:text-foreground",

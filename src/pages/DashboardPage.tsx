@@ -62,7 +62,7 @@ export function DashboardPage() {
         </Link>
       </motion.div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard
           icon={<Flame className="h-4 w-4" />}
           label="Streak"
@@ -98,29 +98,35 @@ export function DashboardPage() {
           transition={{ delay: 0.05 }}
           className="glass-panel rounded-2xl border border-white/5 p-4 sm:rounded-3xl sm:p-6 lg:col-span-2"
         >
-          <div className="flex items-start justify-between gap-4">
-            <div>
+          <div className="flex items-start justify-between gap-3 sm:gap-4">
+            <div className="min-w-0 flex-1">
               <div className="text-[11px] font-black uppercase tracking-widest text-brand">
                 Today&apos;s Session
               </div>
-              <h2 className="mt-1 text-2xl font-black">{todayRoutine?.title}</h2>
-              <p className="text-sm text-muted-foreground">{todayRoutine?.focus}</p>
+              <h2 className="mt-1 break-words text-xl font-black sm:text-2xl">
+                {todayRoutine?.title}
+              </h2>
+              <p className="break-words text-xs text-muted-foreground sm:text-sm">
+                {todayRoutine?.focus}
+              </p>
             </div>
-            <ProgressRing
-              value={todayProgress}
-              label={`${Math.round(todayProgress * 100)}%`}
-              sublabel="today"
-              size={100}
-              stroke={8}
-            />
+            <div className="shrink-0">
+              <ProgressRing
+                value={todayProgress}
+                label={`${Math.round(todayProgress * 100)}%`}
+                sublabel="today"
+                size={84}
+                stroke={7}
+              />
+            </div>
           </div>
           <div className="mt-5 grid gap-2">
             {todayRoutine?.exercises.slice(0, 4).map((ex) => (
               <div
                 key={ex.name}
-                className="flex items-center justify-between rounded-xl border border-white/5 bg-white/5 px-4 py-2.5"
+                className="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/5 px-3 py-2.5 sm:px-4"
               >
-                <span className="truncate text-sm font-semibold">{ex.name}</span>
+                <span className="min-w-0 break-words text-sm font-semibold">{ex.name}</span>
                 <span className="shrink-0 text-xs font-bold text-brand-glow">
                   {ex.sets} × {ex.reps}
                 </span>
@@ -219,13 +225,14 @@ function StatCard({
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className="glass-panel rounded-2xl border border-white/5 p-5"
+      className="glass-panel rounded-2xl border border-white/5 p-4 sm:p-5"
     >
       <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-        <span className="text-brand-glow">{icon}</span> {label}
+        <span className="shrink-0 text-brand-glow">{icon}</span>{" "}
+        <span className="truncate">{label}</span>
       </div>
-      <div className="mt-2 text-3xl font-black text-brand-glow">{value}</div>
-      <div className="text-xs text-muted-foreground">{sub}</div>
+      <div className="mt-2 text-2xl font-black text-brand-glow sm:text-3xl">{value}</div>
+      <div className="truncate text-xs text-muted-foreground">{sub}</div>
     </motion.div>
   );
 }

@@ -91,7 +91,7 @@ export function CoachPage() {
                 <div
                   key={i}
                   className={cn(
-                    "flex items-center justify-between rounded-xl border px-4 py-2.5",
+                    "flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 sm:px-4",
                     action === "skip"
                       ? "border-red-500/25 bg-red-500/5 opacity-70"
                       : action === "reduce"
@@ -99,17 +99,19 @@ export function CoachPage() {
                         : "border-white/5 bg-white/5",
                   )}
                 >
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div
                       className={cn(
-                        "truncate text-sm font-bold",
+                        "break-words text-sm font-bold leading-snug",
                         action === "skip" && "line-through",
                       )}
                     >
                       {ex.name}
                     </div>
                     {adj?.note && (
-                      <div className="mt-0.5 text-[11px] text-muted-foreground">{adj.note}</div>
+                      <div className="mt-0.5 break-words text-[11px] text-muted-foreground">
+                        {adj.note}
+                      </div>
                     )}
                   </div>
                   <div className="shrink-0 text-right text-xs font-black uppercase tracking-wider">
@@ -225,7 +227,7 @@ export function CoachPage() {
         <button
           onClick={handleSubmit}
           disabled={submitting}
-          className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-6 py-3 text-xs font-black uppercase tracking-widest text-black transition-all hover:brightness-110 disabled:opacity-60"
+          className="mt-6 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-6 py-3 text-xs font-black uppercase tracking-widest text-black transition-all hover:brightness-110 disabled:opacity-60 sm:w-auto"
         >
           {submitting ? (
             <Loader2 className="h-4 w-4 animate-spin" />

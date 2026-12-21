@@ -19,15 +19,19 @@ export function ExerciseCard({ exercise, index, dayNum, setStatus, onToggleSet }
       transition={{ duration: 0.35, delay: index * 0.04 }}
       className="glass-panel group rounded-2xl border border-white/5 p-4 transition-colors hover:border-brand/25"
     >
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex items-start justify-between gap-3 sm:gap-4">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="rounded-md bg-brand/15 px-1.5 py-0.5 text-[10px] font-black tracking-wider text-brand-glow">
+          <div className="flex items-start gap-2">
+            <span className="mt-0.5 shrink-0 rounded-md bg-brand/15 px-1.5 py-0.5 text-[10px] font-black tracking-wider text-brand-glow">
               #{index + 1}
             </span>
-            <h3 className="truncate text-base font-bold text-foreground">{exercise.name}</h3>
+            <h3 className="break-words text-base font-bold leading-snug text-foreground">
+              {exercise.name}
+            </h3>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">{exercise.note}</p>
+          {exercise.note && (
+            <p className="mt-1 break-words text-xs text-muted-foreground">{exercise.note}</p>
+          )}
         </div>
         <div className="shrink-0 text-right">
           <div className="text-xs font-bold uppercase tracking-wider text-brand-glow">

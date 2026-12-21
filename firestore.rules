@@ -1,0 +1,161 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 320
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.photoURL is string && data.photoURL.size() <= 2048
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrainingState(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'viewingDay', 'workoutStreak', 'lastLoggedDay',
+        'completedDays', 'activeDaySetStatus', 'sessionLogs',
+        'customRoutines', 'customDayMeta', 'notes', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'uid', 'viewingDay', 'workoutStreak', 'lastLoggedDay',
+          'completedDays', 'activeDaySetStatus', 'sessionLogs',
+          'customRoutines', 'customDayMeta', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.viewingDay is int && data.viewingDay >= 1 && data.viewingDay <= 7
+        && data.workoutStreak is int && data.workoutStreak >= 0 && data.workoutStreak <= 36500
+        && data.lastLoggedDay is int && data.lastLoggedDay >= 0 && data.lastLoggedDay <= 7
+        && data.completedDays is map && data.completedDays.size() <= 2000
+        && data.activeDaySetStatus is map && data.activeDaySetStatus.size() <= 500
+        && data.sessionLogs is map && data.sessionLogs.size() <= 2000
+        && data.customRoutines is map && data.customRoutines.size() <= 7
+        && data.customDayMeta is map && data.customDayMeta.size() <= 7
+        && data.notes is map && data.notes.size() <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWellnessState(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'weightEntries', 'hydration', 'hydrationGoal', 'heightCm',
+        'units', 'timerDefault', 'soundOn', 'calorieProfile', 'mealLogs',
+        'coachCheckins', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'uid', 'weightEntries', 'hydration', 'hydrationGoal', 'heightCm',
+          'units', 'timerDefault', 'soundOn', 'calorieProfile', 'mealLogs',
+          'coachCheckins', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.weightEntries is list && data.weightEntries.size() <= 1000
+        && (data.weightEntries.size() == 0 || data.weightEntries[0] is map)
+        && data.hydration is map && data.hydration.size() <= 2000
+        && data.hydrationGoal is int && data.hydrationGoal >= 1 && data.hydrationGoal <= 50
+        && data.heightCm is number && data.heightCm >= 0 && data.heightCm <= 300
+        && data.units is string && data.units in ['metric', 'imperial']
+        && data.timerDefault is int && data.timerDefault >= 5 && data.timerDefault <= 3600
+        && data.soundOn is bool
+        && data.calorieProfile is map && data.calorieProfile.size() <= 15
+        && data.mealLogs is map && data.mealLogs.size() <= 1000
+        && data.coachCheckins is map && data.coachCheckins.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'email', 'displayName', 'photoURL', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    match /training_states/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidTrainingState(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidTrainingState(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'viewingDay', 'workoutStreak', 'lastLoggedDay',
+          'completedDays', 'activeDaySetStatus', 'sessionLogs',
+          'customRoutines', 'customDayMeta', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    match /wellness_states/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidWellnessState(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidWellnessState(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'weightEntries', 'hydration', 'hydrationGoal', 'heightCm',
+          'units', 'timerDefault', 'soundOn', 'calorieProfile',
+          'mealLogs', 'coachCheckins', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+  }
+}

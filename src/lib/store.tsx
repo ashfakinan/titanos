@@ -4,9 +4,12 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
+import { onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
+import { toast } from "sonner";
 import {
   gymRoutines,
   getRoutine,
@@ -15,6 +18,15 @@ import {
   type Routine,
 } from "@/data/routines";
 import type { CoachResult } from "@/lib/api";
+import {
+  buildTrainingPayload,
+  buildWellnessPayload,
+  fetchUserCloudData,
+  saveTrainingToCloud,
+  saveWellnessToCloud,
+  syncUserAccount,
+} from "@/lib/cloud-sync";
+import { auth, googleProvider } from "@/lib/firebase";
 
 export interface DayMeta {
   title?: string;
@@ -27,13 +39,20 @@ export interface WeightEntry {
   kg: number;
 }
 
+export interface SessionLogRecord {
+  dayNum: number;
+  sets: string[];
+  completedAt: string;
+  updatedAt?: string;
+}
+
 export interface AppState {
   viewingDay: number;
   completedDays: Record<string, number>;
   workoutStreak: number;
   lastLoggedDay: number | null;
   activeDaySetStatus: Record<string, boolean>;
-  sessionLogs: Record<string, { dayNum: number; sets: string[]; completedAt: string }>;
+  sessionLogs: Record<string, SessionLogRecord>;
 }
 
 export interface CalorieProfile {
@@ -86,6 +105,15 @@ export interface ExtrasState {
   coachCheckins?: Record<string, CoachResult>;
 }
 
+export interface AuthUserSummary {
+  uid: string;
+  email: string | null;
+  displayName: string | null;
+  photoURL: string | null;
+}
+
+export type SyncStatus = "local" | "syncing" | "synced" | "error";
+
 const CORE_KEY = "titan_gym_state_v1";
 const EXTRAS_KEY = "titan_gym_extras_v1";
 
@@ -125,6 +153,57 @@ function loadLocal<T>(key: string, fallback: T): T {
   }
 }
 
+function hydrateLoggedChecksForToday(core: AppState): AppState {
+  const today = new Date().toISOString().slice(0, 10);
+  const nextChecks = { ...core.activeDaySetStatus };
+  let changed = false;
+
+  for (let dayNum = 1; dayNum <= 7; dayNum++) {
+    const log = findSessionLogForDate(core.sessionLogs, today, dayNum);
+    if (!log || log.sets.length === 0) continue;
+    const prefix = `day${dayNum}_`;
+    const hasAnyChecked = Object.entries(nextChecks).some(([k, v]) => v && k.startsWith(prefix));
+    if (!hasAnyChecked) {
+      for (const setKey of log.sets) {
+        if (setKey.startsWith(prefix)) {
+          nextChecks[setKey] = true;
+          changed = true;
+        }
+      }
+    }
+  }
+
+  return changed ? { ...core, activeDaySetStatus: nextChecks } : core;
+}
+
+function findSessionLogForDate(
+  sessionLogs: Record<string, SessionLogRecord>,
+  date: string,
+  dayNum: number,
+): SessionLogRecord | null {
+  const composite = sessionLogs[`${date}_day${dayNum}`];
+  if (composite) return composite;
+  const legacy = sessionLogs[date];
+  if (legacy && legacy.dayNum === dayNum) return legacy;
+  return null;
+}
+
+function hasMeaningfulLocalProgress(core: AppState, extras: ExtrasState): boolean {
+  return (
+    Object.keys(core.completedDays).length > 0 ||
+    Object.keys(core.sessionLogs).length > 0 ||
+    Object.values(core.activeDaySetStatus).some(Boolean) ||
+    extras.weightEntries.length > 0 ||
+    Object.keys(extras.hydration).length > 0 ||
+    Object.keys(extras.notes).length > 0 ||
+    Object.keys(extras.customRoutines ?? {}).length > 0 ||
+    Object.keys(extras.customDayMeta ?? {}).length > 0 ||
+    Boolean(extras.calorieProfile) ||
+    Object.keys(extras.mealLogs ?? {}).length > 0 ||
+    Object.keys(extras.coachCheckins ?? {}).length > 0
+  );
+}
+
 export function recalcStreak(completed: Record<string, number>): number {
   const sorted = Object.keys(completed).sort(
     (a, b) => new Date(b).getTime() - new Date(a).getTime(),
@@ -145,9 +224,19 @@ export function recalcStreak(completed: Record<string, number>): number {
 interface StoreContextValue {
   state: AppState;
   extras: ExtrasState;
+  user: AuthUserSummary | null;
+  authReady: boolean;
+  authBusy: boolean;
+  syncStatus: SyncStatus;
+  lastSyncedAt: string | null;
+  signInWithGoogle: () => Promise<void>;
+  signOutGoogle: () => Promise<void>;
+  syncNow: () => Promise<void>;
   setViewingDay: (day: number) => void;
   toggleSet: (dayNum: number, exIdx: number, setIdx: number) => boolean;
-  logSession: (dayNum: number) => { logged: boolean; setsDone: number };
+  logSession: (dayNum: number) => { logged: boolean; setsDone: number; updated: boolean };
+  getTodaySessionLog: (dayNum: number) => SessionLogRecord | null;
+  clearDayChecks: (dayNum: number) => void;
   resetAll: () => void;
   updateExtras: (patch: Partial<ExtrasState>) => void;
   addWeight: (kg: number) => void;
@@ -181,17 +270,248 @@ interface StoreContextValue {
 const StoreContext = createContext<StoreContextValue | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AppState>(() => loadLocal(CORE_KEY, defaultCore));
+  const [state, setState] = useState<AppState>(() =>
+    hydrateLoggedChecksForToday(loadLocal(CORE_KEY, defaultCore)),
+  );
   const [extras, setExtras] = useState<ExtrasState>(() => loadLocal(EXTRAS_KEY, defaultExtras));
 
+  const [user, setUser] = useState<AuthUserSummary | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>("local");
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+
+  const stateRef = useRef(state);
+  const extrasRef = useRef(extras);
+  stateRef.current = state;
+  extrasRef.current = extras;
+
+  const cloudHydratedRef = useRef(false);
+  const trainingExistsRef = useRef(false);
+  const wellnessExistsRef = useRef(false);
+  const lastTrainingHashRef = useRef("");
+  const lastWellnessHashRef = useRef("");
+  const activeUidRef = useRef<string | null>(null);
+
+  // Persist to localStorage (guest keys when signed out, user-scoped cache when signed in)
   useEffect(() => {
     try {
-      localStorage.setItem(CORE_KEY, JSON.stringify(state));
-      localStorage.setItem(EXTRAS_KEY, JSON.stringify(extras));
+      const uid = activeUidRef.current;
+      const coreKey = uid ? `titan_user_${uid}_core_v1` : CORE_KEY;
+      const extrasKey = uid ? `titan_user_${uid}_extras_v1` : EXTRAS_KEY;
+      localStorage.setItem(coreKey, JSON.stringify(state));
+      localStorage.setItem(extrasKey, JSON.stringify(extras));
     } catch (err) {
       console.debug(err);
     }
   }, [state, extras]);
+
+  // Subscribe to Firebase Auth state
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: User | null) => {
+      if (!firebaseUser) {
+        activeUidRef.current = null;
+        cloudHydratedRef.current = false;
+        trainingExistsRef.current = false;
+        wellnessExistsRef.current = false;
+        lastTrainingHashRef.current = "";
+        lastWellnessHashRef.current = "";
+        setUser(null);
+        setSyncStatus("local");
+        setAuthReady(true);
+        setState(hydrateLoggedChecksForToday(loadLocal(CORE_KEY, defaultCore)));
+        setExtras(loadLocal(EXTRAS_KEY, defaultExtras));
+        return;
+      }
+
+      const summary: AuthUserSummary = {
+        uid: firebaseUser.uid,
+        email: firebaseUser.email,
+        displayName: firebaseUser.displayName,
+        photoURL: firebaseUser.photoURL,
+      };
+      activeUidRef.current = firebaseUser.uid;
+      cloudHydratedRef.current = false;
+      setUser(summary);
+      setSyncStatus("syncing");
+
+      try {
+        await syncUserAccount(firebaseUser);
+        const cloud = await fetchUserCloudData(firebaseUser.uid);
+
+        trainingExistsRef.current = cloud.trainingExists;
+        wellnessExistsRef.current = cloud.wellnessExists;
+
+        const guestCore = loadLocal(CORE_KEY, defaultCore);
+        const guestExtras = loadLocal(EXTRAS_KEY, defaultExtras);
+
+        if (cloud.trainingExists || cloud.wellnessExists) {
+          const mergedCore = hydrateLoggedChecksForToday({
+            ...defaultCore,
+            ...cloud.corePatch,
+          });
+          const mergedExtras: ExtrasState = {
+            ...defaultExtras,
+            ...cloud.extrasPatch,
+          };
+
+          lastTrainingHashRef.current = JSON.stringify(
+            buildTrainingPayload(firebaseUser.uid, mergedCore, mergedExtras),
+          );
+          lastWellnessHashRef.current = JSON.stringify(
+            buildWellnessPayload(firebaseUser.uid, mergedExtras),
+          );
+          setState(mergedCore);
+          setExtras(mergedExtras);
+          setLastSyncedAt(new Date().toISOString());
+          setSyncStatus("synced");
+        } else {
+          // Brand new cloud account: preserve any existing guest progress by uploading it now
+          const seedCore = hydrateLoggedChecksForToday(
+            hasMeaningfulLocalProgress(guestCore, guestExtras) ? guestCore : stateRef.current,
+          );
+          const seedExtras = hasMeaningfulLocalProgress(guestCore, guestExtras)
+            ? guestExtras
+            : extrasRef.current;
+
+          await saveTrainingToCloud(firebaseUser.uid, seedCore, seedExtras, false);
+          trainingExistsRef.current = true;
+          await saveWellnessToCloud(firebaseUser.uid, seedExtras, false);
+          wellnessExistsRef.current = true;
+
+          lastTrainingHashRef.current = JSON.stringify(
+            buildTrainingPayload(firebaseUser.uid, seedCore, seedExtras),
+          );
+          lastWellnessHashRef.current = JSON.stringify(
+            buildWellnessPayload(firebaseUser.uid, seedExtras),
+          );
+
+          setState(seedCore);
+          setExtras(seedExtras);
+
+          // Clear guest keys so another user signing in on this browser won't inherit this user's data
+          try {
+            localStorage.removeItem(CORE_KEY);
+            localStorage.removeItem(EXTRAS_KEY);
+          } catch {
+            // ignore
+          }
+
+          setLastSyncedAt(new Date().toISOString());
+          setSyncStatus("synced");
+        }
+
+        cloudHydratedRef.current = true;
+      } catch (err) {
+        console.error("Failed to sync account data:", err);
+        setSyncStatus("error");
+      } finally {
+        setAuthReady(true);
+      }
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  // Debounced cloud sync whenever training or wellness state changes
+  useEffect(() => {
+    if (!authReady || !user || !cloudHydratedRef.current) return;
+
+    const uid = user.uid;
+    const trainingHash = JSON.stringify(buildTrainingPayload(uid, state, extras));
+    const wellnessHash = JSON.stringify(buildWellnessPayload(uid, extras));
+
+    const trainingDirty = trainingHash !== lastTrainingHashRef.current;
+    const wellnessDirty = wellnessHash !== lastWellnessHashRef.current;
+    if (!trainingDirty && !wellnessDirty) return;
+
+    setSyncStatus("syncing");
+    const timer = setTimeout(async () => {
+      try {
+        if (trainingDirty) {
+          await saveTrainingToCloud(uid, state, extras, trainingExistsRef.current);
+          trainingExistsRef.current = true;
+          lastTrainingHashRef.current = trainingHash;
+        }
+        if (wellnessDirty) {
+          await saveWellnessToCloud(uid, extras, wellnessExistsRef.current);
+          wellnessExistsRef.current = true;
+          lastWellnessHashRef.current = wellnessHash;
+        }
+        setLastSyncedAt(new Date().toISOString());
+        setSyncStatus("synced");
+      } catch (err) {
+        console.error("Cloud auto-sync failed:", err);
+        setSyncStatus("error");
+      }
+    }, 1200);
+
+    return () => clearTimeout(timer);
+  }, [authReady, user, state, extras]);
+
+  const syncNow = useCallback(async () => {
+    if (!user) return;
+    setSyncStatus("syncing");
+    try {
+      const curState = stateRef.current;
+      const curExtras = extrasRef.current;
+      await saveTrainingToCloud(user.uid, curState, curExtras, trainingExistsRef.current);
+      trainingExistsRef.current = true;
+      await saveWellnessToCloud(user.uid, curExtras, wellnessExistsRef.current);
+      wellnessExistsRef.current = true;
+
+      lastTrainingHashRef.current = JSON.stringify(
+        buildTrainingPayload(user.uid, curState, curExtras),
+      );
+      lastWellnessHashRef.current = JSON.stringify(buildWellnessPayload(user.uid, curExtras));
+      setLastSyncedAt(new Date().toISOString());
+      setSyncStatus("synced");
+      toast.success("Progress synced to your Google account");
+    } catch (err) {
+      console.error(err);
+      setSyncStatus("error");
+      toast.error("Could not sync right now. Your changes are still saved locally.");
+    }
+  }, [user]);
+
+  const signInWithGoogle = useCallback(async () => {
+    setAuthBusy(true);
+    try {
+      const res = await signInWithPopup(auth, googleProvider);
+      toast.success(`Signed in as ${res.user.displayName || res.user.email || "Athlete"}`);
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code;
+      if (code !== "auth/popup-closed-by-user" && code !== "auth/cancelled-popup-request") {
+        toast.error(err instanceof Error ? err.message : "Google Sign-In failed");
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  }, []);
+
+  const signOutGoogle = useCallback(async () => {
+    setAuthBusy(true);
+    try {
+      if (user && cloudHydratedRef.current) {
+        const curState = stateRef.current;
+        const curExtras = extrasRef.current;
+        const tHash = JSON.stringify(buildTrainingPayload(user.uid, curState, curExtras));
+        const wHash = JSON.stringify(buildWellnessPayload(user.uid, curExtras));
+        if (tHash !== lastTrainingHashRef.current) {
+          await saveTrainingToCloud(user.uid, curState, curExtras, trainingExistsRef.current);
+        }
+        if (wHash !== lastWellnessHashRef.current) {
+          await saveWellnessToCloud(user.uid, curExtras, wellnessExistsRef.current);
+        }
+      }
+      await signOut(auth);
+      toast.success("Signed out");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to sign out");
+    } finally {
+      setAuthBusy(false);
+    }
+  }, [user]);
 
   const setViewingDay = useCallback(
     (day: number) => setState((s) => ({ ...s, viewingDay: day })),
@@ -200,55 +520,81 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const toggleSet = useCallback((dayNum: number, exIdx: number, setIdx: number) => {
     const key = `day${dayNum}_ex${exIdx}_set${setIdx}`;
-    let newVal = false;
-    setState((s) => {
-      newVal = !s.activeDaySetStatus[key];
-      return {
-        ...s,
-        activeDaySetStatus: { ...s.activeDaySetStatus, [key]: newVal },
-      };
-    });
+    const current = Boolean(stateRef.current.activeDaySetStatus[key]);
+    const newVal = !current;
+    setState((s) => ({
+      ...s,
+      activeDaySetStatus: { ...s.activeDaySetStatus, [key]: newVal },
+    }));
     return newVal;
   }, []);
 
+  const getTodaySessionLog = useCallback(
+    (dayNum: number): SessionLogRecord | null => {
+      const today = new Date().toISOString().slice(0, 10);
+      return findSessionLogForDate(state.sessionLogs, today, dayNum);
+    },
+    [state.sessionLogs],
+  );
+
   const logSession = useCallback((dayNum: number) => {
     const today = new Date().toISOString().slice(0, 10);
-    let result = { logged: false, setsDone: 0 };
+    const cur = stateRef.current;
+    const doneSets = Object.entries(cur.activeDaySetStatus)
+      .filter(([k, v]) => v && k.startsWith(`day${dayNum}_`))
+      .map(([k]) => k)
+      .sort();
+
+    if (doneSets.length === 0) {
+      return { logged: false, setsDone: 0, updated: false };
+    }
+
+    const existingToday = findSessionLogForDate(cur.sessionLogs, today, dayNum);
+    const isUpdate = Boolean(existingToday);
+    const nowIso = new Date().toISOString();
+    const compositeKey = `${today}_day${dayNum}`;
+
     setState((s) => {
-      const doneSets = Object.entries(s.activeDaySetStatus)
-        .filter(([k, v]) => v && k.startsWith(`day${dayNum}_`))
-        .map(([k]) => k);
-      if (doneSets.length === 0) {
-        result = { logged: false, setsDone: 0 };
-        return s;
-      }
-      result = { logged: true, setsDone: doneSets.length };
       const completed = { ...s.completedDays, [today]: dayNum };
-      const cleared: Record<string, boolean> = {};
-      for (const k of Object.keys(s.activeDaySetStatus)) {
-        if (!k.startsWith(`day${dayNum}_`)) cleared[k] = s.activeDaySetStatus[k];
-      }
+      const prevLog = findSessionLogForDate(s.sessionLogs, today, dayNum);
       return {
         ...s,
         completedDays: completed,
         lastLoggedDay: dayNum,
         workoutStreak: recalcStreak(completed),
-        activeDaySetStatus: cleared,
         sessionLogs: {
           ...s.sessionLogs,
-          [today]: { dayNum, sets: doneSets, completedAt: new Date().toISOString() },
+          [compositeKey]: {
+            dayNum,
+            sets: doneSets,
+            completedAt: prevLog?.completedAt ?? nowIso,
+            ...(prevLog ? { updatedAt: nowIso } : {}),
+          },
         },
       };
     });
-    return result;
+
+    return { logged: true, setsDone: doneSets.length, updated: isUpdate };
+  }, []);
+
+  const clearDayChecks = useCallback((dayNum: number) => {
+    const prefix = `day${dayNum}_`;
+    setState((s) => {
+      const next: Record<string, boolean> = {};
+      for (const [k, v] of Object.entries(s.activeDaySetStatus)) {
+        if (!k.startsWith(prefix)) next[k] = v;
+      }
+      return { ...s, activeDaySetStatus: next };
+    });
   }, []);
 
   const resetAll = useCallback(() => {
     setState(defaultCore);
     setExtras(defaultExtras);
     try {
-      localStorage.removeItem(CORE_KEY);
-      localStorage.removeItem(EXTRAS_KEY);
+      const uid = activeUidRef.current;
+      localStorage.removeItem(uid ? `titan_user_${uid}_core_v1` : CORE_KEY);
+      localStorage.removeItem(uid ? `titan_user_${uid}_extras_v1` : EXTRAS_KEY);
     } catch (err) {
       console.debug(err);
     }
@@ -299,8 +645,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const importData = useCallback((json: string) => {
     try {
       const parsed = JSON.parse(json);
-      if (parsed.core) setState({ ...defaultCore, ...parsed.core });
-      if (parsed.extras) setExtras({ ...defaultExtras, ...parsed.extras });
+      if (parsed.core) setState((prev) => hydrateLoggedChecksForToday({ ...prev, ...parsed.core }));
+      if (parsed.extras) setExtras((prev) => ({ ...prev, ...parsed.extras }));
       return true;
     } catch {
       return false;
@@ -453,9 +799,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     () => ({
       state,
       extras,
+      user,
+      authReady,
+      authBusy,
+      syncStatus,
+      lastSyncedAt,
+      signInWithGoogle,
+      signOutGoogle,
+      syncNow,
       setViewingDay,
       toggleSet,
       logSession,
+      getTodaySessionLog,
+      clearDayChecks,
       resetAll,
       updateExtras,
       addWeight,
@@ -483,9 +839,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [
       state,
       extras,
+      user,
+      authReady,
+      authBusy,
+      syncStatus,
+      lastSyncedAt,
+      signInWithGoogle,
+      signOutGoogle,
+      syncNow,
       setViewingDay,
       toggleSet,
       logSession,
+      getTodaySessionLog,
+      clearDayChecks,
       resetAll,
       updateExtras,
       addWeight,

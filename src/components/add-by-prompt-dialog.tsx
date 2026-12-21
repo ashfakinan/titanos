@@ -111,11 +111,11 @@ export function AddByPromptDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <button className="inline-flex items-center gap-2 rounded-xl border border-brand/35 bg-brand/15 px-4 py-2.5 text-xs font-black uppercase tracking-wider text-brand-glow transition-all hover:bg-brand/25">
-          <Wand2 className="h-3.5 w-3.5" /> Add by Prompt
+        <button className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-brand/35 bg-brand/15 px-3 py-2.5 text-xs font-black uppercase tracking-wider text-brand-glow transition-all hover:bg-brand/25 sm:min-h-0 sm:w-auto sm:px-4">
+          <Wand2 className="h-3.5 w-3.5 shrink-0" /> Add by Prompt
         </button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto border-white/10 bg-[#0d121d] text-foreground">
+      <DialogContent className="max-h-[88dvh] w-[calc(100vw-1.25rem)] max-w-2xl overflow-y-auto overflow-x-hidden rounded-2xl border-white/10 bg-[#0d121d] p-4 text-foreground sm:p-6">
         <DialogHeader>
           <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.25em] text-brand">
             <Sparkles className="h-3.5 w-3.5" /> Prompt-to-Workout Builder

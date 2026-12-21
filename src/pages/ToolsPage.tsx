@@ -52,7 +52,7 @@ export function ToolsPage() {
               value={w}
               onChange={(e) => setW(e.target.value)}
               placeholder="Weight (kg)"
-              className="flex-1 rounded-xl border border-white/10 bg-black/30 px-4 py-2.5 text-sm focus:border-brand/40 focus:outline-none"
+              className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-4 py-2.5 text-sm focus:border-brand/40 focus:outline-none"
             />
             <button
               onClick={() => {
@@ -62,7 +62,7 @@ export function ToolsPage() {
                 setW("");
                 toast.success("Weight logged");
               }}
-              className="rounded-xl bg-brand px-4 py-2.5 text-xs font-black uppercase tracking-widest text-black hover:brightness-110"
+              className="shrink-0 rounded-xl bg-brand px-4 py-2.5 text-xs font-black uppercase tracking-widest text-black hover:brightness-110"
             >
               Log
             </button>
@@ -210,12 +210,12 @@ export function ToolsPage() {
               </button>
             </div>
           </div>
-          <div className="mt-4 flex gap-1.5">
+          <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-8">
             {Array.from({ length: extras.hydrationGoal }).map((_, i) => (
               <div
                 key={i}
                 className={cn(
-                  "h-16 flex-1 rounded-xl border transition-all",
+                  "h-12 rounded-xl border transition-all sm:h-16",
                   i < cups
                     ? "border-brand/40 bg-gradient-to-t from-brand/60 to-brand/20 shadow-[0_0_15px_-5px_var(--brand)]"
                     : "border-white/10 bg-white/5",

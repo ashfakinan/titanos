@@ -1,0 +1,204 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated user account metadata synced from Google Sign-In.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User email address",
+          "minLength": 3,
+          "maxLength": 320
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name",
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Profile avatar URL",
+          "maxLength": 2048
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "photoURL", "createdAt", "updatedAt"]
+    },
+    "UserTrainingState": {
+      "title": "UserTrainingState",
+      "description": "User workout state including active sets, completed days, session logs, custom plans, and workout notes.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "viewingDay": {
+          "type": "integer",
+          "description": "Selected routine day number (1-7)"
+        },
+        "workoutStreak": {
+          "type": "integer",
+          "description": "Current consecutive workout streak"
+        },
+        "lastLoggedDay": {
+          "type": "integer",
+          "description": "Most recently logged day number (0 if none)"
+        },
+        "completedDays": {
+          "type": "object",
+          "description": "Map of YYYY-MM-DD date to day number"
+        },
+        "activeDaySetStatus": {
+          "type": "object",
+          "description": "Map of day_exercise_set key to boolean completion"
+        },
+        "sessionLogs": {
+          "type": "object",
+          "description": "Map of session log keys to recorded sets and timestamps"
+        },
+        "customRoutines": {
+          "type": "object",
+          "description": "Map of day number to customized exercise list"
+        },
+        "customDayMeta": {
+          "type": "object",
+          "description": "Map of day number to customized title, focus, and muscle map"
+        },
+        "notes": {
+          "type": "object",
+          "description": "Map of date_dayNum key to workout note text"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "viewingDay",
+        "workoutStreak",
+        "lastLoggedDay",
+        "completedDays",
+        "activeDaySetStatus",
+        "sessionLogs",
+        "customRoutines",
+        "customDayMeta",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserWellnessState": {
+      "title": "UserWellnessState",
+      "description": "User body metrics, hydration, preferences, calorie profile, meal logs, and AI coach check-ins.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "weightEntries": {
+          "type": "array",
+          "description": "Sorted list of weigh-ins"
+        },
+        "hydration": {
+          "type": "object",
+          "description": "Map of YYYY-MM-DD to cup count"
+        },
+        "hydrationGoal": {
+          "type": "integer",
+          "description": "Daily hydration goal in cups"
+        },
+        "heightCm": {
+          "type": "number",
+          "description": "Height in cm (0 if unset)"
+        },
+        "units": {
+          "type": "string",
+          "enum": ["metric", "imperial"]
+        },
+        "timerDefault": {
+          "type": "integer",
+          "description": "Default rest timer duration in seconds"
+        },
+        "soundOn": {
+          "type": "boolean"
+        },
+        "calorieProfile": {
+          "type": "object",
+          "description": "Calorie calculator user profile (empty map if unset)"
+        },
+        "mealLogs": {
+          "type": "object",
+          "description": "Map of YYYY-MM-DD to logged meals"
+        },
+        "coachCheckins": {
+          "type": "object",
+          "description": "Map of YYYY-MM-DD to AI coach readiness adjustment"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "weightEntries",
+        "hydration",
+        "hydrationGoal",
+        "heightCm",
+        "units",
+        "timerDefault",
+        "soundOn",
+        "calorieProfile",
+        "mealLogs",
+        "coachCheckins",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private Google-authenticated user profile and account metadata."
+    },
+    "/training_states/{userId}": {
+      "schema": { "$ref": "#/entities/UserTrainingState" },
+      "description": "Per-user synced workout progress, sets, session logs, custom splits, and notes."
+    },
+    "/wellness_states/{userId}": {
+      "schema": { "$ref": "#/entities/UserWellnessState" },
+      "description": "Per-user synced calorie profile, meal logs, weight entries, hydration, preferences, and coach check-ins."
+    }
+  }
+}

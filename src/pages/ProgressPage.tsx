@@ -58,17 +58,19 @@ export function ProgressPage() {
         </h1>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <Stat label="Streak" value={`${state.workoutStreak}d`} />
         <Stat label="Total Sessions" value={`${total}`} />
-        <Stat
-          label="Last Day"
-          value={state.lastLoggedDay ? (getRoutine(state.lastLoggedDay)?.title ?? "—") : "—"}
-        />
+        <div className="col-span-2 sm:col-span-1">
+          <Stat
+            label="Last Day"
+            value={state.lastLoggedDay ? (getRoutine(state.lastLoggedDay)?.title ?? "—") : "—"}
+          />
+        </div>
       </div>
 
       <div className="mt-6 glass-panel rounded-2xl border border-white/5 p-4 sm:rounded-3xl sm:p-6">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="text-[11px] font-black uppercase tracking-widest text-brand">
               Last 12 Weeks
@@ -84,14 +86,19 @@ export function ProgressPage() {
             More
           </div>
         </div>
-        <div className="grid grid-flow-col grid-rows-7 gap-1 overflow-x-auto">
-          {days.map((d) => (
-            <div
-              key={d.date}
-              title={`${d.date}${d.day ? ` — Day ${d.day}` : ""}`}
-              className={cn("h-4 w-4 rounded-sm transition-all", d.day ? "bg-brand" : "bg-white/5")}
-            />
-          ))}
+        <div className="overflow-x-auto pb-2">
+          <div className="grid w-max grid-flow-col grid-rows-7 gap-1.5">
+            {days.map((d) => (
+              <div
+                key={d.date}
+                title={`${d.date}${d.day ? ` — Day ${d.day}` : ""}`}
+                className={cn(
+                  "h-4 w-4 rounded-sm transition-all",
+                  d.day ? "bg-brand" : "bg-white/5",
+                )}
+              />
+            ))}
+          </div>
         </div>
       </div>
 

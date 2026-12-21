@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import { motion, AnimatePresence } from "framer-motion";
-import { Brain, Check, CheckCircle2, StickyNote } from "lucide-react";
+import { Brain, Check, CheckCircle2, RefreshCw, RotateCcw, StickyNote } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { gymRoutines } from "@/data/routines";
@@ -21,6 +21,8 @@ export function WorkoutPage() {
     setViewingDay,
     toggleSet,
     logSession,
+    getTodaySessionLog,
+    clearDayChecks,
     setNote,
     getNote,
     getEffectiveRoutine,
@@ -51,6 +53,15 @@ export function WorkoutPage() {
   );
 
   const totalSets = active.exercises.reduce((a, _e, i) => a + effectiveSets(i), 0);
+
+  const currentCheckedKeys = useMemo(() => {
+    const prefix = `day${active.day}_`;
+    return Object.entries(state.activeDaySetStatus)
+      .filter(([k, v]) => v && k.startsWith(prefix))
+      .map(([k]) => k)
+      .sort();
+  }, [state.activeDaySetStatus, active.day]);
+
   const doneSets = useMemo(() => {
     let n = 0;
     active.exercises.forEach((_ex, i) => {
@@ -64,7 +75,15 @@ export function WorkoutPage() {
 
   const ratio = totalSets ? doneSets / totalSets : 0;
   const dateStr = new Date().toISOString().slice(0, 10);
-  const alreadyCompleted = isDayCompletedInLog(state.completedDays, active.day);
+  const todayLog = getTodaySessionLog(active.day);
+  const isLoggedToday = Boolean(todayLog);
+  const hasUnloggedChanges = useMemo(() => {
+    if (!todayLog) return false;
+    const saved = [...todayLog.sets].sort();
+    if (saved.length !== currentCheckedKeys.length) return true;
+    return saved.some((k, idx) => k !== currentCheckedKeys[idx]);
+  }, [todayLog, currentCheckedKeys]);
+
   const [notesOpen, setNotesOpen] = useState(false);
   const noteVal = getNote(dateStr, active.day);
 
@@ -75,7 +94,7 @@ export function WorkoutPage() {
     }
   };
 
-  const handleComplete = () => {
+  const handleCompleteOrUpdate = () => {
     const res = logSession(active.day);
     if (!res.logged) {
       toast.error("Check off at least one set first", {
@@ -83,15 +102,21 @@ export function WorkoutPage() {
       });
       return;
     }
-    fireConfetti();
-    toast.success(`Day ${active.day} logged`, {
-      description: `${res.setsDone} set${res.setsDone === 1 ? "" : "s"} recorded — ${active.title}`,
-    });
+    if (res.updated) {
+      toast.success(`Day ${active.day} log updated`, {
+        description: `${res.setsDone} set${res.setsDone === 1 ? "" : "s"} now saved — ${active.title}`,
+      });
+    } else {
+      fireConfetti();
+      toast.success(`Day ${active.day} logged`, {
+        description: `${res.setsDone} set${res.setsDone === 1 ? "" : "s"} recorded — keep checking off remaining sets anytime to update!`,
+      });
+    }
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-3 py-5 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
-      <div className="mb-6 flex snap-x snap-mandatory gap-2 overflow-x-auto pb-2">
+    <div className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
+      <div className="mb-5 flex snap-x snap-mandatory gap-2 overflow-x-auto pb-2">
         {gymRoutines.map((r) => {
           const done = isDayCompletedInLog(state.completedDays, r.day);
           const activeSel = r.day === state.viewingDay;
@@ -100,13 +125,13 @@ export function WorkoutPage() {
               key={r.day}
               onClick={() => setViewingDay(r.day)}
               className={cn(
-                "snap-start min-h-14 min-w-[130px] rounded-2xl border px-4 py-3 text-left transition-all sm:min-w-[140px]",
+                "snap-start min-h-14 min-w-[126px] shrink-0 rounded-2xl border px-3.5 py-2.5 text-left transition-all sm:min-w-[140px] sm:px-4 sm:py-3",
                 activeSel
                   ? "border-brand/40 bg-brand/15 shadow-[0_0_25px_-5px_var(--brand)]"
                   : "border-white/5 bg-white/5 hover:border-brand/20",
               )}
             >
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span
                   className={cn(
                     "text-[10px] font-black uppercase tracking-widest",
@@ -115,26 +140,33 @@ export function WorkoutPage() {
                 >
                   Day {r.day}
                 </span>
-                {done && <Check className="h-4 w-4 text-brand-glow" />}
+                {done && <Check className="h-4 w-4 shrink-0 text-brand-glow" />}
               </div>
-              <div className="mt-1 text-sm font-bold">{getEffectiveRoutine(r.day).title}</div>
+              <div className="mt-1 truncate text-sm font-bold">
+                {getEffectiveRoutine(r.day).title}
+              </div>
             </button>
           );
         })}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <div className="glass-panel rounded-2xl border border-white/5 p-4 sm:rounded-3xl sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-start justify-between gap-3 sm:gap-4">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                   <span className="rounded-full bg-brand px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest text-black">
                     Day {active.day}
                   </span>
                   <span className="text-xs font-semibold text-muted-foreground">
                     {active.focus}
                   </span>
+                  {isLoggedToday && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-emerald-300">
+                      <Check className="h-3 w-3" /> Logged Today
+                    </span>
+                  )}
                   {coach && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-brand/15 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-brand-glow">
                       <Brain className="h-3 w-3" /> Coach-adjusted
@@ -149,7 +181,7 @@ export function WorkoutPage() {
                     </Link>
                   )}
                 </div>
-                <h1 className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">
+                <h1 className="mt-2 break-words text-2xl font-black tracking-tight sm:text-3xl">
                   {active.title}
                 </h1>
                 {coach?.rationale && (
@@ -164,39 +196,90 @@ export function WorkoutPage() {
                   </Link>
                 )}
               </div>
-              <ProgressRing
-                value={ratio}
-                label={`${Math.round(ratio * 100)}%`}
-                sublabel="sets"
-                size={96}
-                stroke={8}
-              />
+              <div className="shrink-0">
+                <ProgressRing
+                  value={ratio}
+                  label={`${Math.round(ratio * 100)}%`}
+                  sublabel="sets"
+                  size={84}
+                  stroke={7}
+                />
+              </div>
             </div>
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <button
-                onClick={handleComplete}
-                disabled={alreadyCompleted}
-                className={cn(
-                  "inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-black uppercase tracking-widest transition-all",
-                  alreadyCompleted
-                    ? "bg-white/5 text-muted-foreground"
-                    : "bg-brand text-black shadow-[0_10px_40px_-10px_rgba(190,242,100,0.6)] hover:brightness-110",
-                )}
-              >
-                <CheckCircle2 className="h-4 w-4" />
-                {alreadyCompleted ? "Session Logged" : "Log My Session"}
-              </button>
+
+            {isLoggedToday && todayLog && (
+              <div className="mt-3 rounded-xl border border-brand/20 bg-brand/[0.06] px-3 py-2 text-xs text-muted-foreground">
+                <span className="font-bold text-brand-glow">
+                  {todayLog.sets.length} set{todayLog.sets.length === 1 ? "" : "s"} saved today
+                </span>
+                {todayLog.updatedAt
+                  ? ` (updated ${new Date(todayLog.updatedAt).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })})`
+                  : ""}
+                {" — "}check any remaining exercises below and tap{" "}
+                <strong className="text-foreground">Update Log</strong>.
+              </div>
+            )}
+
+            <div className="mt-4 flex flex-wrap items-center gap-2 sm:gap-3">
+              {isLoggedToday ? (
+                <button
+                  onClick={handleCompleteOrUpdate}
+                  disabled={!hasUnloggedChanges || currentCheckedKeys.length === 0}
+                  className={cn(
+                    "inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-widest transition-all sm:min-h-0 sm:w-auto sm:px-5",
+                    hasUnloggedChanges && currentCheckedKeys.length > 0
+                      ? "bg-brand text-black shadow-[0_10px_40px_-10px_rgba(190,242,100,0.6)] hover:brightness-110"
+                      : "border border-brand/25 bg-brand/10 text-brand-glow opacity-80",
+                  )}
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  {hasUnloggedChanges
+                    ? `Update Log (${currentCheckedKeys.length} sets)`
+                    : "Log Up To Date"}
+                </button>
+              ) : (
+                <button
+                  onClick={handleCompleteOrUpdate}
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-xs font-black uppercase tracking-widest text-black shadow-[0_10px_40px_-10px_rgba(190,242,100,0.6)] transition-all hover:brightness-110 sm:min-h-0 sm:w-auto sm:px-5"
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  Log My Session
+                </button>
+              )}
+
               <button
                 onClick={() => setNotesOpen((o) => !o)}
-                className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground hover:text-foreground"
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground hover:text-foreground sm:min-h-0 sm:flex-none sm:px-4"
               >
                 <StickyNote className="h-3.5 w-3.5" /> {noteVal ? "Edit note" : "Add note"}
               </button>
-              <AddByPromptDialog />
-              <div className="ml-auto text-xs text-muted-foreground">
+
+              <div className="flex-1 sm:flex-none">
+                <AddByPromptDialog />
+              </div>
+
+              {currentCheckedKeys.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearDayChecks(active.day);
+                    toast.success(`Cleared Day ${active.day} checkboxes`);
+                  }}
+                  title="Clear current set checkmarks for this day"
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground hover:text-foreground sm:min-h-0"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" /> Clear
+                </button>
+              )}
+
+              <div className="w-full text-right text-xs font-semibold text-muted-foreground sm:ml-auto sm:w-auto">
                 {doneSets}/{totalSets} sets
               </div>
             </div>
+
             <AnimatePresence>
               {notesOpen && (
                 <motion.div
@@ -240,9 +323,11 @@ export function WorkoutPage() {
                           skipped ? "bg-red-500/15 text-red-300" : "bg-amber-500/15 text-amber-300",
                         )}
                       >
-                        <Brain className="h-3 w-3" />
-                        {skipped ? "Coach: Skip today" : `Coach: Reduce to ${adjustedSets} sets`}
-                        {adj.note ? ` — ${adj.note}` : ""}
+                        <Brain className="h-3 w-3 shrink-0" />
+                        <span>
+                          {skipped ? "Coach: Skip today" : `Coach: Reduce to ${adjustedSets} sets`}
+                          {adj.note ? ` — ${adj.note}` : ""}
+                        </span>
                       </div>
                     )}
                     <ExerciseCard
@@ -259,7 +344,7 @@ export function WorkoutPage() {
           </div>
         </div>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <RestTimer />
           <div className="glass-panel rounded-2xl border border-white/5 p-4 sm:rounded-3xl sm:p-5">
             <div className="mb-2 text-[11px] font-black uppercase tracking-widest text-brand">
@@ -268,7 +353,7 @@ export function WorkoutPage() {
             <div className="flex items-center justify-center">
               <MuscleMap active={active.muscles} className="h-56" />
             </div>
-            <div className="mt-1 text-center text-xs text-muted-foreground">
+            <div className="mt-1 break-words text-center text-xs text-muted-foreground">
               {active.muscles.length ? active.muscles.join(" · ") : "Recovery day"}
             </div>
           </div>
