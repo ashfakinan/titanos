@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "http";
+import { formatGeminiError } from "../src/lib/gemini.server";
 import { handleCoachCheckin } from "../src/server/ai-handlers";
 
 interface Req extends IncomingMessage {
@@ -19,7 +20,7 @@ export default async function handler(req: Req, res: Res) {
     const result = await handleCoachCheckin(req.body);
     res.status(200).json(result);
   } catch (err) {
-    const message = err instanceof Error ? err.message : "AI Coach request failed";
+    const message = await formatGeminiError(err, "AI Coach request failed");
     res.status(400).json({ error: message });
   }
 }

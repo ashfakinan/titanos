@@ -1,6 +1,7 @@
 import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
+import { formatGeminiError } from "./src/lib/gemini.server";
 import {
   handleAnalyzeCalories,
   handleCoachCheckin,
@@ -21,7 +22,7 @@ async function startServer() {
       const result = await handleCoachCheckin(req.body);
       res.json(result);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "AI Coach request failed";
+      const message = await formatGeminiError(err, "AI Coach request failed");
       res.status(400).json({ error: message });
     }
   });
@@ -31,7 +32,7 @@ async function startServer() {
       const result = await handleAnalyzeCalories(req.body);
       res.json(result);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Calorie analysis failed";
+      const message = await formatGeminiError(err, "Calorie analysis failed");
       res.status(400).json({ error: message });
     }
   });
@@ -41,7 +42,7 @@ async function startServer() {
       const result = await handleParseWorkoutOutput(req.body);
       res.json(result);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Workout parsing failed";
+      const message = await formatGeminiError(err, "Workout parsing failed");
       res.status(400).json({ error: message });
     }
   });
