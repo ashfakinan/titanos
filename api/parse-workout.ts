@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "http";
-import { formatGeminiError } from "../src/lib/gemini.server";
-import { handleParseWorkoutOutput } from "../src/server/ai-handlers";
+import { formatGeminiError } from "../src/lib/gemini.server.js";
+import { handleParseWorkoutOutput } from "../src/server/ai-handlers.js";
 
 interface Req extends IncomingMessage {
   method?: string;
@@ -17,7 +17,8 @@ export default async function handler(req: Req, res: Res) {
     return;
   }
   try {
-    const result = await handleParseWorkoutOutput(req.body);
+    const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
+    const result = await handleParseWorkoutOutput(body);
     res.status(200).json(result);
   } catch (err) {
     const message = await formatGeminiError(err, "Workout parsing failed");

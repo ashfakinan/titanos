@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { gymRoutines } from "../data/routines";
-import { getGeminiClient, GEMINI_MODEL } from "../lib/gemini.server";
-import { normalizeParsedDays, type ParsedDayPlan } from "../lib/workout-prompt";
+import { gymRoutines } from "../data/routines.js";
+import { getGeminiClient, GEMINI_MODEL } from "../lib/gemini.server.js";
+import { normalizeParsedDays, type ParsedDayPlan } from "../lib/workout-prompt.js";
 
 export interface CoachAdjustment {
   exerciseIndex: number;

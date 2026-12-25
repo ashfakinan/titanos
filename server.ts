@@ -1,12 +1,12 @@
 import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
-import { formatGeminiError } from "./src/lib/gemini.server";
+import { formatGeminiError } from "./src/lib/gemini.server.js";
 import {
   handleAnalyzeCalories,
   handleCoachCheckin,
   handleParseWorkoutOutput,
-} from "./src/server/ai-handlers";
+} from "./src/server/ai-handlers.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -46,6 +46,17 @@ async function startServer() {
       res.status(400).json({ error: message });
     }
   });
+
+  app.use(
+    (err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+      if (req.path.startsWith("/api/")) {
+        const msg = err instanceof Error ? err.message : "Unexpected server error";
+        res.status(500).json({ error: msg });
+        return;
+      }
+      next(err);
+    },
+  );
 
   if (process.env.NODE_ENV !== "production") {
     const { createServer: createViteServer } = await import("vite");

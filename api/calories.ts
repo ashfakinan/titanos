@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "http";
-import { formatGeminiError } from "../src/lib/gemini.server";
-import { handleAnalyzeCalories } from "../src/server/ai-handlers";
+import { formatGeminiError } from "../src/lib/gemini.server.js";
+import { handleAnalyzeCalories } from "../src/server/ai-handlers.js";
 
 interface Req extends IncomingMessage {
   method?: string;
@@ -17,7 +17,8 @@ export default async function handler(req: Req, res: Res) {
     return;
   }
   try {
-    const result = await handleAnalyzeCalories(req.body);
+    const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
+    const result = await handleAnalyzeCalories(body);
     res.status(200).json(result);
   } catch (err) {
     const message = await formatGeminiError(err, "Calorie analysis failed");
