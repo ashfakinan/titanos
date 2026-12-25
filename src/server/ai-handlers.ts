@@ -74,7 +74,7 @@ Also write a 2-3 sentence rationale that speaks to the athlete directly ("you", 
     model: GEMINI_MODEL,
     input: prompt,
     store: false,
-    generation_config: { thinking_level: "low" },
+    generation_config: { thinking_level: "minimal" },
     response_format: {
       type: "text",
       mime_type: "application/json",
@@ -187,7 +187,7 @@ Then write "aiFeedback" (1-2 friendly, direct sentences speaking to "you"): stat
       "You are TITAN Nutrition AI, an accurate and practical calorie & macro analyst. Estimate realistic portion calories and macros. Keep feedback concise, encouraging, and mathematically consistent with the user's daily calorie limit.",
     input: prompt,
     store: false,
-    generation_config: { thinking_level: "low" },
+    generation_config: { thinking_level: "minimal" },
     response_format: {
       type: "text",
       mime_type: "application/json",
@@ -283,7 +283,7 @@ export async function handleParseWorkoutOutput(
       "You convert any workout plan text or partial JSON into a structured 7-day weekly plan (days 1 through 7, Monday=1 to Sunday=7). Preserve exact exercise names, sets (integer 1-20), reps strings, and coaching notes. For rest days not explicitly detailed, set title to 'Rest Day', focus to 'Recovery & Mobility', muscles to [], and exercises to []. Only use allowed muscle IDs: chest, core, arms-left, arms-right, legs-left, legs-right.",
     input: `Convert the following workout plan output into a structured 7-day plan:\n\n${data.rawOutput}`,
     store: false,
-    generation_config: { thinking_level: "low" },
+    generation_config: { thinking_level: "minimal" },
     response_format: {
       type: "text",
       mime_type: "application/json",

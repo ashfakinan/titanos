@@ -1,6 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 
-export const GEMINI_MODEL = "gemini-4-hydrogen";
+export const GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 export function getGeminiClient() {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
